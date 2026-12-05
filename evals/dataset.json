@@ -1,0 +1,22 @@
+[
+  {"id": "a1", "question": "What are controllers responsible for in NestJS?", "expected_refusal": false,
+   "expected_source": "nestjs_controllers.md", "expected_section": "Introduction", "answer_keywords": ["request", "response"]},
+  {"id": "a2", "question": "What does the @Controller('cats') decorator specify?", "expected_refusal": false,
+   "expected_source": "nestjs_controllers.md", "expected_section": "Routing", "answer_keywords": ["prefix"]},
+  {"id": "a3", "question": "How do I access the request object inside a route handler?", "expected_refusal": false,
+   "expected_source": "nestjs_controllers.md", "expected_section": "Request Object", "answer_keywords": ["@req"]},
+  {"id": "a4", "question": "Which platform's request object does Nest use by default?", "expected_refusal": false,
+   "expected_source": "nestjs_controllers.md", "expected_section": "Request Object", "answer_keywords": ["express"]},
+  {"id": "a5", "question": "What is a provider in Nest?", "expected_refusal": false,
+   "expected_source": "nestjs_providers.md", "expected_section": "Introduction", "answer_keywords": ["inject"]},
+  {"id": "a6", "question": "What does the @Injectable() decorator do?", "expected_refusal": false,
+   "expected_source": "nestjs_providers.md", "expected_section": "Services", "answer_keywords": ["metadata"]},
+  {"id": "a7", "question": "How is CatsService injected into CatsController?", "expected_refusal": false,
+   "expected_source": "nestjs_providers.md", "expected_section": "Dependency Injection", "answer_keywords": ["constructor"]},
+  {"id": "a8", "question": "How does Nest resolve dependencies?", "expected_refusal": false,
+   "expected_source": "nestjs_providers.md", "expected_section": "Dependency Injection", "answer_keywords": ["type"]},
+  {"id": "u1", "question": "How do NestJS guards protect routes?", "expected_refusal": true},
+  {"id": "u2", "question": "How do I run TypeORM migrations in NestJS?", "expected_refusal": true},
+  {"id": "u3", "question": "What is the capital of France?", "expected_refusal": true},
+  {"id": "u4", "question": "How do I deploy a NestJS app to Vercel?", "expected_refusal": true}
+]
