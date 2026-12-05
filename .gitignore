@@ -1,0 +1,24 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Environment and secrets
+.env
+.env.local
+.env.*.local
+
+# Local data and generated reports
+data/chroma_db/
+data/database.sqlite
+evals/last_report.json
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
