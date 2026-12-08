@@ -6,17 +6,17 @@ Advanced, lean RAG pipeline built with **FastAPI**, **LangChain LCEL**, **Pydant
 
 ```mermaid
 flowchart LR
-    Docs["Source Documents (.md, .txt)"] --> Chunker["Markdown Section Chunker"]
-    Chunker -->|"DocumentChunk"| EmbedDocs["OnnxEmbeddingService (all-MiniLM-L6-v2)"]
-    EmbedDocs -->|"Vectors + Metadata"| VectorDB[("ChromaDB")]
+    Docs[Source documents] --> Chunker[Markdown section chunker]
+    Chunker --> EmbedDocs[ONNX embedding MiniLM]
+    EmbedDocs --> VectorDB[(ChromaDB)]
 
-    Query(["User Query"]) --> EmbedQuery["OnnxEmbeddingService.embed_query()"]
-    EmbedQuery -->|"Dense Search"| VectorDB
-    VectorDB -->|"Candidate Chunks"| RRF["Hybrid Scoring & RRF Re-ranking"]
-    RRF -->|"Top-K RetrievedPassage"| Prompt["ChatPromptTemplate (Context + Citations)"]
-    Prompt --> LLM["ChatOpenRouter (LangChain LCEL)"]
-    LLM -->|"Non-Streaming"| Structured["Pydantic Structured Output"]
-    LLM -->|"Streaming"| SSE["StrOutputParser (SSE Tokens)"]
+    Query([User query]) --> EmbedQuery[Embed query]
+    EmbedQuery --> VectorDB
+    VectorDB --> RRF[Hybrid search BM25 and RRF]
+    RRF --> Prompt[Prompt with context and citations]
+    Prompt --> LLM[ChatOpenRouter LCEL]
+    LLM --> Structured[Pydantic structured output]
+    LLM --> SSE[Streaming SSE tokens]
 ```
 
 ## Key Features
