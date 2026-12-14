@@ -8,17 +8,30 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "chromadb>=1.5.9",
+    "alembic>=1.20.1",
     "fastapi[standard]>=0.165.0",
-    "langchain-chroma>=1.2.0",
+    "fastembed>=0.9.1",
     "langchain-openrouter>=0.3.0",
+    "markitdown[docx,pptx,xlsx]>=0.1.10",
+    "pypdfium2>=5",
+    "pgvector>=0.5.1",
+    "psycopg[binary,pool]>=3.3.10",
     "pydantic-settings>=2.16.3",
     "python-dotenv>=1.2.4",
+    "sqlmodel>=0.0.50",
 ]
 
-[project.scripts]
-aidotio-ai = "aidotio_ai:main"
+[tool.uv]
+package = false
 
-[build-system]
-requires = ["uv_build>=0.13.9,<0.14.0"]
-build-backend = "uv_build"
+[tool.fastapi]
+entrypoint = "app.main:app"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

@@ -1,6 +1,7 @@
 """Pydantic models shared by the API, retrieval and RAG layers."""
 
 from typing import List, Optional
+from uuid import UUID
 from pydantic import BaseModel, Field
 
 
@@ -19,7 +20,7 @@ class DocumentChunk(BaseModel):
 
 
 class RetrievedPassage(BaseModel):
-    """Represents a retrieved and RRF re-ranked passage from ChromaDB."""
+    """Represents a retrieved and RRF re-ranked passage from Postgres."""
 
     content: str
     metadata: ChunkMetadata
@@ -57,7 +58,7 @@ class StreamTokenEvent(BaseModel):
 
 
 class IndexResponse(BaseModel):
-    """Response returned after indexing documents into ChromaDB."""
+    """Response returned after indexing documents into Postgres."""
 
     status: str
     indexed_chunks: int
@@ -68,6 +69,7 @@ class QueryRequest(BaseModel):
     """Request body for asking a question to the RAG assistant."""
 
     question: str = Field(..., description="User question to ask the RAG assistant")
+    project_id: UUID = Field(..., description="Project whose documents the answer may use")
     top_k: int = Field(3, ge=1, description="Number of relevant document chunks to retrieve")
 
 
@@ -91,7 +93,7 @@ class UploadDocumentResponse(BaseModel):
 
 
 class DocumentInfo(BaseModel):
-    """Summary of an indexed document in ChromaDB."""
+    """Summary of an indexed document in Postgres."""
 
     filename: str
     chunks: int
@@ -104,7 +106,7 @@ class DocumentListResponse(BaseModel):
 
 
 class DeleteDocumentResponse(BaseModel):
-    """Response returned after deleting a document from ChromaDB and disk."""
+    """Response returned after deleting a document from Postgres and disk."""
 
     status: str
     filename: str

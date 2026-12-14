@@ -1,5 +1,1 @@
-"""aidotio-ai package."""
-
-def main() -> None:
-    """Console-script entry point."""
-    print("Hello from aidotio-ai!")
+"""aidotio-ai application package."""

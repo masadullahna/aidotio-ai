@@ -8,10 +8,11 @@ class Settings(BaseSettings):
 
     openrouter_api_key: str = ""
     openrouter_model: str = "meta-llama/llama-3.3-70b-instruct:free"
-    chroma_persist_directory: str = "./data/database.sqlite"
     docs_directory: str = "./data/sample_docs"
+    database_url: str = ""
+    database_url_pooled: str = ""
     internal_api_key: str = ""
-    max_upload_bytes: int = 1_000_000
+    max_upload_bytes: int = 10_000_000
 
     model_config = SettingsConfigDict(
         env_file=(".env", ".env.local"),

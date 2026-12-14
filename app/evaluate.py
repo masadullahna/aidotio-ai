@@ -1,8 +1,8 @@
 """Automated RAG evaluation: context relevance, groundedness and refusal correctness.
 
 Usage (from the aidotio-ai folder):
-    uv run python -m aidotio_ai.evaluate                    # full run (calls the LLM)
-    uv run python -m aidotio_ai.evaluate --retrieval-only   # retrieval metrics only, no LLM
+    uv run python -m app.evaluate                    # full run (calls the LLM)
+    uv run python -m app.evaluate --retrieval-only   # retrieval metrics only, no LLM
 """
 
 import argparse
@@ -13,8 +13,8 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from aidotio_ai.schemas import RetrievedPassage
-from aidotio_ai.vector_service import vector_service
+from app.schemas import RetrievedPassage
+from app.vector_service import vector_service
 
 DEFAULT_DATASET = Path("evals/dataset.json")
 DEFAULT_REPORT = Path("evals/last_report.json")
@@ -68,7 +68,7 @@ def groundedness(answer: str, passages: List[RetrievedPassage], question: str) -
 
 def default_query_fn(question: str, top_k: int) -> Dict[str, Any]:
     """Run the real RAG pipeline, retrying once on transient LLM errors."""
-    from aidotio_ai.rag_service import rag_service
+    from app.rag_service import rag_service
 
     last_err: Optional[Exception] = None
     for attempt in range(2):
@@ -176,7 +176,7 @@ def main() -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
 
-    if vector_service.collection.count() == 0:
+    if vector_service.count() == 0:
         vector_service.index_documents()
 
     query_fn = retrieval_only_fn if args.retrieval_only else default_query_fn

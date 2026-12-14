@@ -1,13 +1,14 @@
 """RAG pipeline: retrieval, prompt construction and LLM answering (sync and streaming)."""
 
-from typing import List, Dict, Any, AsyncGenerator, Tuple
+from typing import List, Dict, Any, AsyncGenerator, Optional, Tuple
+from uuid import UUID
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import Runnable
 from langchain_openrouter import ChatOpenRouter
-from aidotio_ai.config import settings
-from aidotio_ai.vector_service import vector_service
-from aidotio_ai.schemas import (
+from app.config import settings
+from app.vector_service import vector_service
+from app.schemas import (
     RagAnswerSchema,
     RetrievedPassage,
     StreamMetaEvent,
@@ -19,7 +20,7 @@ Answer user questions strictly using the provided context passages.
 
 Follow these strict rules:
 1. Grounding: Answer ONLY based on the facts provided in the context below. Do not use outside knowledge or assume facts.
-2. Citation: Always cite the source file and section where the answer was found (e.g., [Source: nestjs_controllers.md, Section: Routing]).
+2. Citation: Do NOT write source names, file names, section names or [Source: ...] tags inside the answer text; the app shows the sources separately under the answer. If a citations field is requested, fill it with 'Source: <file>, Section: <section>' for each passage you used.
 3. Graceful Refusal: If the provided context does not contain enough information to answer the question, explicitly state:
 "I am sorry, but the provided documents do not contain information to answer this question."
 Do not guess or hallucinate an answer.
@@ -70,10 +71,10 @@ class RAGService:
         return self._structured_chain
 
     def _prepare_context(
-        self, question: str, top_k: int = 3
+        self, question: str, top_k: int = 3, project_id: Optional[UUID] = None
     ) -> Tuple[List[RetrievedPassage], List[str], str]:
-        """Retrieve RRF-ranked passages and format context + citation list."""
-        retrieved_passages = vector_service.retrieve(query=question, top_k=top_k)
+        """Retrieve RRF-ranked passages from one project and format context + citation list."""
+        retrieved_passages = vector_service.retrieve(query=question, top_k=top_k, project_id=project_id)
         context_blocks: List[str] = []
         citations: List[str] = []
 
@@ -91,9 +92,9 @@ class RAGService:
         )
         return retrieved_passages, citations, context_text
 
-    def query(self, question: str, top_k: int = 3) -> Dict[str, Any]:
+    def query(self, question: str, top_k: int = 3, project_id: Optional[UUID] = None) -> Dict[str, Any]:
         """Execute non-streaming RAG query with Pydantic structured output validation."""
-        retrieved_passages, citations, context_text = self._prepare_context(question, top_k)
+        retrieved_passages, citations, context_text = self._prepare_context(question, top_k, project_id)
 
         try:
             structured_result: RagAnswerSchema = self.get_structured_chain().invoke(
@@ -116,9 +117,11 @@ class RAGService:
             "retrieved_passages": retrieved_passages,
         }
 
-    async def stream_query(self, question: str, top_k: int = 3) -> AsyncGenerator[str, None]:
+    async def stream_query(
+        self, question: str, top_k: int = 3, project_id: Optional[UUID] = None
+    ) -> AsyncGenerator[str, None]:
         """Stream metadata event followed by token-by-token SSE events."""
-        retrieved_passages, citations, context_text = self._prepare_context(question, top_k)
+        retrieved_passages, citations, context_text = self._prepare_context(question, top_k, project_id)
 
         meta_event = StreamMetaEvent(
             citations=citations,

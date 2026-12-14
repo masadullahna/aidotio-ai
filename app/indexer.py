@@ -3,9 +3,14 @@
 import re
 from pathlib import Path
 from typing import List, Tuple
-from aidotio_ai.schemas import ChunkMetadata, DocumentChunk
+from app.schemas import ChunkMetadata, DocumentChunk
 
 HEADER_PATTERN = re.compile(r"^#{1,6}\s+(.+?)\s*$")
+
+# Part of every document's content hash. Bump it whenever the chunking logic changes, so stored documents are
+# re-chunked and re-embedded the next time they are uploaded instead of being skipped as unchanged.
+CHUNKER_VERSION = "1"
+DEFAULT_CHUNK_SIZE = 500
 
 
 def _split_sections(text: str) -> List[Tuple[str, str]]:
@@ -49,7 +54,7 @@ def _split_blocks(body: str) -> List[str]:
 def split_text_into_chunks(
     text: str,
     source_name: str,
-    chunk_size: int = 500,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
 ) -> List[DocumentChunk]:
     """
     Split markdown into section-aware DocumentChunk objects.

@@ -2,7 +2,8 @@
 
 from abc import ABC, abstractmethod
 from typing import List
-from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
+
+from fastembed import TextEmbedding
 
 
 class BaseEmbeddingService(ABC):
@@ -19,27 +20,27 @@ class BaseEmbeddingService(ABC):
         pass
 
 
-class OnnxEmbeddingService(BaseEmbeddingService):
+class FastEmbedService(BaseEmbeddingService):
     """
-    Lightweight local ONNX embedding layer (all-MiniLM-L6-v2).
+    Local ONNX embeddings via fastembed (all-MiniLM-L6-v2, 384 dimensions).
     Decoupled from VectorService so models can be swapped cleanly.
     """
 
+    MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
+
     def __init__(self) -> None:
-        """Load the default local ONNX embedding function."""
-        self._ef = DefaultEmbeddingFunction()
+        """Load the local embedding model."""
+        self._model = TextEmbedding(model_name=self.MODEL_NAME)
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         """Embed a batch of chunks, returning an empty list for empty input."""
         if not texts:
             return []
-        raw_embeddings = self._ef(texts)
-        return [list(map(float, vec)) for vec in raw_embeddings]
+        return [vec.astype(float).tolist() for vec in self._model.embed(texts)]
 
     def embed_query(self, query: str) -> List[float]:
         """Embed a single search query."""
-        raw_embeddings = self._ef([query])
-        return list(map(float, raw_embeddings[0]))
+        return next(iter(self._model.embed([query]))).astype(float).tolist()
 
 
-embedding_service: BaseEmbeddingService = OnnxEmbeddingService()
+embedding_service: BaseEmbeddingService = FastEmbedService()
