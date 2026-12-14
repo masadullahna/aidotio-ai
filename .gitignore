@@ -15,10 +15,12 @@ wheels/
 .env.*.local
 
 # Local data and generated reports
-data/chroma_db/
-data/database.sqlite
 evals/last_report.json
 
 # Tool caches
 .pytest_cache/
 .ruff_cache/
+
+# Old local vector store (data now lives in Postgres)
+/data/chroma_db/
+/.test-user.txt

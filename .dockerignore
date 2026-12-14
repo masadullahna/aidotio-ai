@@ -1,0 +1,13 @@
+.venv
+.git
+__pycache__
+*.pyc
+.pytest_cache
+.env
+.env.*
+!.env.example
+tests
+evals
+/*.md
+Dockerfile
+.dockerignore
