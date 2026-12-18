@@ -1,3 +1,9 @@
+---
+title: AIdotIO AI
+sdk: docker
+app_port: 8000
+---
+
 # AIdotIO RAG Assistant (`aidotio-ai`)
 
 Advanced, lean RAG pipeline built with **FastAPI**, **LangChain LCEL**, **Pydantic**, **fastembed (ONNX) embeddings**, **SQLModel + Alembic**, and **Neon Postgres (pgvector)**.
