@@ -1,33 +1,44 @@
 # How it works
 
-## Features in detail
-- **Embeddings (`embedding_service.py`)**: an abstract `BaseEmbeddingService` and `FastEmbedService` (`all-MiniLM-L6-v2`, ONNX), with no PyTorch.
-- **Hybrid search (`vector_service.py`)**: dense vector similarity (pgvector HNSW, `hnsw.iterative_scan = relaxed_order` so the project filter still returns enough rows) is fused with Postgres full-text search (tsvector + GIN) by Reciprocal Rank Fusion (RRF). Keywords are AND-ed (`plainto_tsquery`); if that matches nothing, the same words are retried with OR.
-- **Projects**: every document and chunk belongs to a project (`project_id`), and retrieval only searches the requested project. Filenames are unique per project.
-- **LangChain LCEL + Pydantic (`rag_service.py`, `schemas.py`)**: strict validation of chunks, retrieved passages, structured LLM output (`RagAnswerSchema`) and SSE events. If the LLM fails mid-stream, an `error` event is sent.
-- **Multi-format ingestion (`extractors.py`)**: `.md`, `.txt`, `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.csv`, `.json`, `.yaml`/`.yml` and `.html` (up to 10 MB) are converted to markdown before chunking. PDFs are read page by page with `pypdfium2` (each page becomes a `## Page N` section, so citations read `Section: Page 231`), Office files and HTML with `markitdown`, and CSV, JSON and YAML with the standard library. Scanned PDFs and images are not supported (no OCR); corrupt, password-protected or text-less files return a clear 400.
-- **Documents**: `POST /documents` (form field `project_id`), `GET /documents?project_id=`, `DELETE /documents/{filename}?project_id=`, `POST /documents/{filename}/reindex?project_id=`, and `POST /index` (seeds the sample docs). Uploading the same content again is skipped: `documents.content_hash` covers the text, `CHUNKER_VERSION` (in `app/indexer.py`, bump it when chunking changes), the chunk size and the model name. Reindex always re-embeds.
+## Details
+- **Embeddings** (`embedding_service.py`): `all-MiniLM-L6-v2` through fastembed (ONNX). No PyTorch.
+- **Search** (`vector_service.py`): vector search (pgvector HNSW) and keyword search (Postgres full text) are merged with Reciprocal Rank Fusion. Keywords are joined with AND. If nothing matches, they are tried again with OR.
+- **Projects**: every document and chunk has a `project_id`. Search only looks inside the asked project. A file name is unique inside a project.
+- **Answers** (`rag_service.py`, `schemas.py`): LangChain builds the prompt, and Pydantic checks the output. If the LLM fails while streaming, an `error` event is sent.
+- **File types** (`extractors.py`): md, txt, pdf, docx, pptx, xlsx, csv, json, yaml/yml and html, up to 10 MB. Everything is turned into markdown first.
+  - PDF: read page by page with `pypdfium2`. Each page is a `## Page N` section, so a source reads `Section: Page 231`.
+  - Office files and HTML: `markitdown`.
+  - CSV, JSON and YAML: the Python standard library.
+  - Scanned PDFs and images do not work (no OCR). Broken, locked or empty files return a clear 400 error.
+- **Documents**: `POST /documents` (field `project_id`), `GET /documents?project_id=`, `DELETE /documents/{filename}?project_id=`, `POST /documents/{filename}/reindex?project_id=`, and `POST /index` (adds the sample documents).
+  - Uploading the same content again is skipped. The check uses the text, `CHUNKER_VERSION` (in `app/indexer.py`; change it when chunking changes), the chunk size and the model name.
+  - Re-index always embeds again.
 
-## Evaluation
-`app/evaluate.py` measures context relevance (hit rate, MRR, source precision), groundedness (lexical support of the answer by the retrieved context) and refusal correctness over answerable and unanswerable questions. It exits non-zero if a metric drops below its threshold.
+## Quality test
+`app/evaluate.py` checks three things:
+- **Search:** hit rate, MRR and source precision.
+- **Grounding:** how much of the answer is supported by the retrieved text.
+- **Refusal:** whether it refuses when it should.
 
-Add cases to `evals/dataset.json`: `expected_source` and `expected_section` for answerable questions, `expected_refusal: true` for ones the documents cannot answer. The full report goes to `evals/last_report.json` (not committed) and a short summary to `evals/report.md`.
+It exits with an error if a score is below its limit.
 
-## Project layout
+To add a question, edit `evals/dataset.json`. For a question the documents can answer, set `expected_source` and `expected_section`. For one they cannot, set `expected_refusal: true`. The full report goes to `evals/last_report.json` (not saved in git). A short summary goes to `evals/report.md`.
+
+## Folders
 
 ```
 app/
   main.py                 FastAPI app
   routers/                documents.py, rag.py, health.py
-  extractors.py           file -> markdown (PDF page by page, Office files, text)
-  indexer.py              chunking, hashing, embedding, storing
-  vector_service.py       pgvector + BM25 retrieval, RRF ranking
+  extractors.py           file to markdown
+  indexer.py              chunking, hashing, embedding, saving
+  vector_service.py       search and ranking
   bm25.py, embedding_service.py
-  rag_service.py          prompt, LLM chain, streaming
+  rag_service.py          prompt, LLM, streaming
   models.py, db.py, schemas.py, dependencies.py, config.py
-  evaluate.py             RAG evaluation runner
+  evaluate.py             quality test
 alembic/                  database migrations
-tests/                    pytest suite (fake stores, dummy database URL)
-evals/dataset.json        evaluation questions
+tests/                    tests
+evals/dataset.json        test questions
 data/sample_docs/         sample documents
 ```

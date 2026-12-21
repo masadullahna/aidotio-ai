@@ -1,43 +1,45 @@
 # AIdotIO RAG Assistant (`aidotio-ai`)
 
-The retrieval and answering service of a RAG document assistant, built with **FastAPI**, **LangChain**, **fastembed (ONNX)** and **Neon Postgres (pgvector)**. It indexes documents, finds the right passages with hybrid search, and answers with citations or refuses when the documents do not cover the question. The API gateway is [`aidotio-api`](https://github.com/masadullahna/aidotio-api), the web client is [`aidotio-web`](https://github.com/masadullahna/aidotio-web) (with the [demo video](https://github.com/masadullahna/aidotio-web#demo)).
+The AI service for a document Q&A tool. It reads your documents, finds the right passages, and answers with sources. If the documents do not have the answer, it says so. Built with FastAPI, LangChain and Postgres (pgvector).
+
+API: [`aidotio-api`](https://github.com/masadullahna/aidotio-api). Web app: [`aidotio-web`](https://github.com/masadullahna/aidotio-web) (has the [demo video](https://github.com/masadullahna/aidotio-web#demo)).
 
 ```mermaid
 flowchart LR
-    Docs[Documents] --> Chunk[Chunk by section]
+    Docs[Documents] --> Chunk[Split into chunks]
     Chunk --> Embed[Embed with MiniLM]
     Embed --> DB[(pgvector)]
-    Q([Question]) --> Search[Hybrid search: vectors + BM25, RRF]
+    Q([Question]) --> Search[Search: vectors + keywords]
     DB --> Search
-    Search --> LLM[LLM answer with citations]
-    LLM --> Out[JSON or SSE stream]
+    Search --> LLM[LLM answers with sources]
+    LLM --> Out[JSON or stream]
 ```
 
 ## Features
-- Hybrid search (pgvector + Postgres full-text, merged with RRF), limited to one project.
-- Answers with citations, and a refusal when the documents do not contain the answer.
-- Reads md, txt, pdf (page by page), docx, pptx, xlsx, csv, json, yaml and html.
-- A built-in evaluation with a dataset and thresholds.
+- Search with vectors and keywords, in one project only.
+- Answers with sources. Says so when there is no answer.
+- Reads md, txt, pdf, docx, pptx, xlsx, csv, json, yaml and html.
+- A built-in test of answer quality.
 
-Details are in [`docs/how-it-works.md`](docs/how-it-works.md).
+More detail: [`docs/how-it-works.md`](docs/how-it-works.md).
 
-## Evaluation
+## Quality test
 ```bash
-uv run python -m app.evaluate                   # full run, calls the LLM
-uv run python -m app.evaluate --retrieval-only  # retrieval only, no LLM
+uv run python -m app.evaluate                   # full run, uses the LLM
+uv run python -m app.evaluate --retrieval-only  # search only, no LLM
 ```
-Latest full run (12 questions on the two sample NestJS documents, free OpenRouter model, 0 errors):
+Latest full run: 12 questions on the two sample documents, 0 errors.
 
-| Metric | Score | Threshold |
+| Metric | Score | Needed |
 | --- | --- | --- |
 | hit rate | 1.0 | 0.8 |
 | groundedness | 1.0 | 0.8 |
 | refusal accuracy | 1.0 | 0.8 |
 
-More metrics are in [`evals/report.md`](evals/report.md). Scores on other documents will differ.
+All scores: [`evals/report.md`](evals/report.md). Other documents will score differently.
 
-## API docs (Swagger)
-Run the service and open `/docs`. Every route has request and response schemas and error codes; the **Authorize** button takes the `X-Internal-Key` value.
+## API docs
+Run the service and open `/docs`. Click **Authorize** and enter the `X-Internal-Key` value to try any route.
 
 ![Swagger overview](docs/screenshots/swagger-overview.png)
 
@@ -48,15 +50,15 @@ cp .env.example .env
 uv run alembic upgrade head
 uv run fastapi run --host 127.0.0.1 --port 8000
 ```
-Tests: `uv run pytest` (they use fake stores and never reach Neon). Tables and indexes are in [`DATABASE.md`](DATABASE.md).
+Tests: `uv run pytest` (they never touch the real database). Tables: [`DATABASE.md`](DATABASE.md).
 
-| Variable | Purpose |
+| Variable | What it is |
 | --- | --- |
-| `DATABASE_URL`, `DATABASE_URL_POOLED` | Neon Postgres connection strings (direct for migrations, pooled at runtime) |
-| `INTERNAL_API_KEY` | Shared secret; the service refuses to start without it |
-| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | LLM used for answers |
-| `MAX_UPLOAD_BYTES` | Optional. Largest upload in bytes (default 10 MB) |
-| `DOCS_DIRECTORY` | Sample documents seeded by `POST /index` |
-| `FASTEMBED_CACHE_PATH` | Optional. Where the embedding model (about 90 MB) is cached; the default temp folder is wiped by most hosts |
+| `DATABASE_URL`, `DATABASE_URL_POOLED` | Postgres addresses (direct, and pooled) |
+| `INTERNAL_API_KEY` | Shared secret. The service will not start without it |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | The LLM that writes answers |
+| `MAX_UPLOAD_BYTES` | Optional. Largest upload (default 10 MB) |
+| `DOCS_DIRECTORY` | Sample documents for `POST /index` |
+| `FASTEMBED_CACHE_PATH` | Optional. Where the 90 MB embedding model is saved. The default temp folder is often cleared |
 
-Every endpoint except `/` and `/health` needs `INTERNAL_API_KEY` in the `X-Internal-Key` header, and the API gateway sends it. Never expose this service directly: run it on `127.0.0.1` locally and on a private network when deployed.
+Only the API should call this service. Send the key in the `X-Internal-Key` header (not needed for `/` and `/health`). Do not open the service to the internet.
