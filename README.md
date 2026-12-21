@@ -62,3 +62,6 @@ Tests: `uv run pytest` (they never touch the real database). Tables: [`DATABASE.
 | `FASTEMBED_CACHE_PATH` | Optional. Where the 90 MB embedding model is saved. The default temp folder is often cleared |
 
 Only the API should call this service. Send the key in the `X-Internal-Key` header (not needed for `/` and `/health`). Do not open the service to the internet.
+
+## License
+MIT. See [LICENSE](LICENSE).
