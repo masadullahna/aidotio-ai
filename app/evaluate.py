@@ -10,14 +10,17 @@ import json
 import re
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
+from app.config import settings
 from app.schemas import RetrievedPassage
 from app.vector_service import vector_service
 
 DEFAULT_DATASET = Path("evals/dataset.json")
 DEFAULT_REPORT = Path("evals/last_report.json")
+DEFAULT_MARKDOWN = Path("evals/report.md")
 
 THRESHOLDS = {"hit_rate": 0.8, "groundedness": 0.8, "refusal_accuracy": 0.8}
 GROUNDED_TOKEN_SUPPORT = 0.6
@@ -106,7 +109,8 @@ def evaluate_case(case: Dict[str, Any], query_fn: QueryFn, top_k: int) -> Dict[s
         if not expects_refusal and not out.get("is_refusal"):
             result["groundedness"] = groundedness(answer, passages, case["question"])
             keywords = case.get("answer_keywords", [])
-            result["keywords_present"] = all(k.lower() in answer.lower() for k in keywords)
+            if keywords:  # an empty list means "nothing to check", not "all present"
+                result["keywords_present"] = all(k.lower() in answer.lower() for k in keywords)
     return result
 
 
@@ -133,11 +137,40 @@ def summarize(results: List[Dict[str, Any]]) -> Dict[str, Any]:
     }
 
 
-def run(dataset_path: Path, query_fn: QueryFn, top_k: int) -> Dict[str, Any]:
+def run(dataset_path: Path, query_fn: QueryFn, top_k: int, retrieval_only: bool = False) -> Dict[str, Any]:
     """Evaluate every case in the dataset and build the full report."""
     cases = json.loads(dataset_path.read_text(encoding="utf-8"))
     results = [evaluate_case(case, query_fn, top_k) for case in cases]
-    return {"top_k": top_k, "summary": summarize(results), "results": results}
+    return {
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "model": None if retrieval_only else settings.openrouter_model,
+        "retrieval_only": retrieval_only,
+        "top_k": top_k,
+        "summary": summarize(results),
+        "results": results,
+    }
+
+
+def render_markdown(report: Dict[str, Any]) -> str:
+    """A short, committable summary of a report: when, with what, and the scores against their thresholds."""
+    summary = report["summary"]
+    mode = "retrieval only (no LLM)" if report.get("retrieval_only") else f"full run with `{report.get('model')}`"
+    lines = [
+        "# RAG evaluation report",
+        "",
+        f"- Generated: {report.get('generated_at', 'unknown')}",
+        f"- Mode: {mode}",
+        f"- Cases: {summary['cases']} ({summary['errors']} errors), top_k = {report.get('top_k')}",
+        "",
+        "| Metric | Score | Threshold |",
+        "| --- | --- | --- |",
+    ]
+    for name in ("hit_rate", "mrr", "source_precision", "groundedness", "answer_keyword_rate", "refusal_accuracy"):
+        value = summary.get(name)
+        floor = THRESHOLDS.get(name)
+        lines.append(f"| {name} | {'not measured' if value is None else value} | {'' if floor is None else floor} |")
+    lines += ["", "Cases with errors are counted in `errors` and left out of the scores.", ""]
+    return "\n".join(lines)
 
 
 def print_report(report: Dict[str, Any]) -> None:
@@ -169,6 +202,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Evaluate the RAG pipeline.")
     parser.add_argument("--dataset", type=Path, default=DEFAULT_DATASET)
     parser.add_argument("--out", type=Path, default=DEFAULT_REPORT)
+    parser.add_argument("--markdown", type=Path, default=DEFAULT_MARKDOWN, help="Where to write the short Markdown summary.")
     parser.add_argument("--top-k", type=int, default=3)
     parser.add_argument("--retrieval-only", action="store_true", help="Skip the LLM; measure retrieval only.")
     args = parser.parse_args()
@@ -180,9 +214,11 @@ def main() -> None:
         vector_service.index_documents()
 
     query_fn = retrieval_only_fn if args.retrieval_only else default_query_fn
-    report = run(args.dataset, query_fn, args.top_k)
+    report = run(args.dataset, query_fn, args.top_k, retrieval_only=args.retrieval_only)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    args.markdown.parent.mkdir(parents=True, exist_ok=True)
+    args.markdown.write_text(render_markdown(report), encoding="utf-8")
 
     print_report(report)
     failed = failing_metrics(report["summary"])
