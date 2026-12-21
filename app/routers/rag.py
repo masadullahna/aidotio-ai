@@ -8,10 +8,14 @@ from app.rag_service import rag_service
 from app.schemas import IndexResponse, QueryRequest, QueryResponse
 from app.vector_service import vector_service
 
-router = APIRouter(tags=["rag"], dependencies=[Depends(require_internal_key)])
+router = APIRouter(
+    tags=["rag"],
+    dependencies=[Depends(require_internal_key)],
+    responses={401: {"description": "Missing or wrong X-Internal-Key"}},
+)
 
 
-@router.post("/index", response_model=IndexResponse)
+@router.post("/index", response_model=IndexResponse, summary="Index the sample documents")
 def index_documents():
     """Seed the database from the configured documents directory."""
     count = vector_service.index_documents()
@@ -22,7 +26,12 @@ def index_documents():
     )
 
 
-@router.post("/query", response_model=QueryResponse)
+@router.post(
+    "/query",
+    response_model=QueryResponse,
+    summary="Ask a question (JSON)",
+    responses={400: {"description": "Question is empty"}},
+)
 def query_assistant(req: QueryRequest):
     """Answer a question grounded in indexed documents with structured output."""
     if not req.question.strip():
@@ -38,7 +47,17 @@ def query_assistant(req: QueryRequest):
     )
 
 
-@router.post("/query/stream")
+@router.post(
+    "/query/stream",
+    summary="Ask a question (SSE stream)",
+    responses={
+        200: {
+            "description": "Server-Sent Events: one `meta` event (citations, passages), then `token` events, then `[DONE]`.",
+            "content": {"text/event-stream": {"schema": {"type": "string", "example": 'data: {"type":"token","token":"Hello"}\n\ndata: [DONE]\n\n'}}},
+        },
+        400: {"description": "Question is empty"},
+    },
+)
 async def stream_query_assistant(req: QueryRequest):
     """Stream grounded RAG answer token-by-token via Server-Sent Events (SSE)."""
     if not req.question.strip():

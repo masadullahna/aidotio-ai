@@ -20,10 +20,19 @@ router = APIRouter(
     prefix="/documents",
     tags=["documents"],
     dependencies=[Depends(require_internal_key)],
+    responses={401: {"description": "Missing or wrong X-Internal-Key"}},
 )
 
 
-@router.post("", response_model=UploadDocumentResponse)
+@router.post(
+    "",
+    response_model=UploadDocumentResponse,
+    summary="Upload and index a document",
+    responses={
+        400: {"description": "No filename, unsupported type, or unreadable / empty file"},
+        413: {"description": "File larger than MAX_UPLOAD_BYTES"},
+    },
+)
 async def upload_document(file: UploadFile = File(...), project_id: UUID = Form(...)):
     """Extract text from an uploaded file, then chunk, embed and store it in Postgres under a project."""
     if not file.filename:
@@ -59,7 +68,12 @@ async def upload_document(file: UploadFile = File(...), project_id: UUID = Form(
     )
 
 
-@router.post("/{filename}/reindex", response_model=UploadDocumentResponse)
+@router.post(
+    "/{filename}/reindex",
+    response_model=UploadDocumentResponse,
+    summary="Re-index a stored document",
+    responses={404: {"description": "Document not found"}, 400: {"description": "Stored document is empty"}},
+)
 def reindex_document(filename: str, project_id: UUID):
     """Re-chunk and re-embed a stored document, replacing its old chunks."""
     safe_name = Path(filename).name
@@ -79,13 +93,18 @@ def reindex_document(filename: str, project_id: UUID):
     )
 
 
-@router.get("", response_model=DocumentListResponse)
+@router.get("", response_model=DocumentListResponse, summary="List a project's documents")
 def list_documents(project_id: UUID):
     """List a project's indexed documents and their chunk counts."""
     return DocumentListResponse(documents=vector_service.list_documents(project_id))
 
 
-@router.delete("/{filename}", response_model=DeleteDocumentResponse)
+@router.delete(
+    "/{filename}",
+    response_model=DeleteDocumentResponse,
+    summary="Delete a document",
+    responses={404: {"description": "Document not found"}},
+)
 def delete_document(filename: str, project_id: UUID):
     """Delete a project's document and its chunks from the database."""
     safe_name = Path(filename).name

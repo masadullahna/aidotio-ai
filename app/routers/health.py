@@ -5,7 +5,7 @@ from fastapi import APIRouter
 router = APIRouter(tags=["health"])
 
 
-@router.get("/")
+@router.get("/", summary="Service info")
 def read_root():
     """Return service health metadata."""
     return {
@@ -15,7 +15,7 @@ def read_root():
     }
 
 
-@router.get("/health")
+@router.get("/health", summary="Health check")
 def health_check():
     """Health check endpoint for downstream monitoring."""
     return {"status": "ok"}

@@ -72,6 +72,16 @@ class QueryRequest(BaseModel):
     project_id: UUID = Field(..., description="Project whose documents the answer may use")
     top_k: int = Field(3, ge=1, description="Number of relevant document chunks to retrieve")
 
+    model_config = {
+        "json_schema_extra": {
+            "example": {
+                "question": "How many days of paid leave do employees get?",
+                "project_id": "c8b21111-2222-4444-8888-abcdef123456",
+                "top_k": 3,
+            }
+        }
+    }
+
 
 class QueryResponse(BaseModel):
     """Response returned by the non-streaming /query endpoint."""

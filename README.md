@@ -36,6 +36,13 @@ uv run python -m app.evaluate --retrieval-only  # retrieval metrics only, no LLM
 ```
 Add cases to `evals/dataset.json` (`expected_source` and `expected_section` for answerable questions, `expected_refusal: true` for ones the docs cannot answer). The latest results are written to `evals/last_report.json`.
 
+## API docs (Swagger)
+Open `/docs` on a running service. Every route has a summary, request and response schemas and its error codes; the **Authorize** button takes the `X-Internal-Key` value. The raw spec is at `/openapi.json`.
+
+![Swagger overview](docs/screenshots/swagger-overview.png)
+
+![Ask a question](docs/screenshots/swagger-query.png)
+
 ## Configuration
 Copy `.env.example` to `.env` and set:
 
