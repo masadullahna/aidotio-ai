@@ -19,6 +19,8 @@ flowchart LR
     LLM --> SSE[Streaming SSE tokens]
 ```
 
+Demo video of the whole app: [aidotio-web](https://github.com/masadullahna/aidotio-web#demo-video).
+
 ## Key Features
 - **Decoupled Embedding Layer (`embedding_service.py`)**: Abstract `BaseEmbeddingService` + `FastEmbedService` (`all-MiniLM-L6-v2`, ONNX) with zero PyTorch bloat.
 - **Hybrid Search + RRF Re-ranking (`vector_service.py`)**: Fuses dense vector similarity (pgvector HNSW, `hnsw.iterative_scan = relaxed_order` so the project filter still returns enough rows) with Postgres full-text search (tsvector + GIN) via Reciprocal Rank Fusion (RRF). Keywords are AND-ed (`plainto_tsquery`); if that matches nothing the same words are retried with OR.
