@@ -30,7 +30,7 @@ flowchart LR
 - **Hybrid Search + RRF Re-ranking (`vector_service.py`)**: Fuses dense vector similarity (pgvector HNSW, `hnsw.iterative_scan = relaxed_order` so the project filter still returns enough rows) with Postgres full-text search (tsvector + GIN) via Reciprocal Rank Fusion (RRF). Keywords are AND-ed (`plainto_tsquery`); if that matches nothing the same words are retried with OR.
 - **Projects**: every document and chunk belongs to a project (`project_id`), and retrieval only searches the requested project. Filenames are unique per project.
 - **LangChain LCEL + Pydantic (`rag_service.py`, `schemas.py`)**: Strict Pydantic validation across chunks, retrieved passages, structured LLM outputs (`RagAnswerSchema`), and SSE events.
-- **Multi-format ingestion (`extractors.py`)**: Uploads of `.md`, `.txt`, `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.csv`, `.json`, `.yaml`/`.yml` and `.html` (up to 10 MB) are converted to markdown with `markitdown` (CSV, JSON and YAML with the standard library) before chunking; the extracted text is what gets stored. Scanned PDFs and images are not supported (no OCR); corrupt, password-protected or text-less files return a clear 400.
+- **Multi-format ingestion (`extractors.py`)**: Uploads of `.md`, `.txt`, `.pdf`, `.docx`, `.pptx`, `.xlsx`, `.csv`, `.json`, `.yaml`/`.yml` and `.html` (up to 10 MB) are converted to markdown before chunking: PDFs are read page by page with `pypdfium2` (each page becomes a `## Page N` section, so citations read `Section: Page 231`), Office files and HTML with `markitdown`, and CSV, JSON and YAML with the standard library; the extracted text is what gets stored. Scanned PDFs and images are not supported (no OCR); corrupt, password-protected or text-less files return a clear 400.
 - **Document Management**: `POST /documents` (form field `project_id`), `GET /documents?project_id=`, `DELETE /documents/{filename}?project_id=`, `POST /documents/{filename}/reindex?project_id=`, and `POST /index` (seeds the sample docs). Uploading the same content again is skipped: `documents.content_hash` covers the text, `CHUNKER_VERSION` (in `app/indexer.py`, bump it when chunking changes), the chunk size and the model name. Reindex always re-embeds.
 
 - **Automated Evaluation (`evaluate.py`, `evals/dataset.json`)**: Measures context relevance (hit rate, MRR, source precision), groundedness (lexical support of the answer by retrieved context) and refusal correctness over answerable and unanswerable questions. Exits non-zero if a metric drops below its threshold.
@@ -51,6 +51,7 @@ Copy `.env.example` to `.env` and set:
 | `DATABASE_URL_POOLED` | Pooled connection string, preferred at runtime |
 | `INTERNAL_API_KEY` | Shared secret; the service refuses to start without it |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | LLM used for answers |
+| `MAX_UPLOAD_BYTES` | Optional. Largest accepted upload in bytes (default `10000000`, 10 MB) |
 | `DOCS_DIRECTORY` | Sample documents seeded by `POST /index` |
 | `FASTEMBED_CACHE_PATH` | Optional real environment variable: where the embedding model (about 90 MB) is cached. The default is the temp folder, which most hosts wipe |
 
