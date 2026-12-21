@@ -25,6 +25,9 @@ RRF_K = 60
 WORD_PATTERN = re.compile(r"[A-Za-z0-9_]+")
 
 
+INSERT_BATCH = 200
+
+
 class VectorService:
     """
     Hybrid store and retriever on Neon: dense cosine search (pgvector HNSW) and
@@ -81,14 +84,20 @@ class VectorService:
                 ).one()
                 if existing == len(chunks):
                     return existing
-            session.exec(delete(models.Document).where(models.Document.id == old_id))  # chunks cascade
+
+        # Embedding a big file takes minutes. Do it before any write, and end the transaction first, so no database
+        # connection sits idle (Neon closes idle ones, which made the later insert fail with "server closed the connection").
+        embeddings = embedding_service.embed_documents([c.content for c in chunks])
+        session.commit()
+
+        if old is not None:
+            session.exec(delete(models.Document).where(models.Document.id == old[0]))  # chunks cascade
             session.flush()
 
         document = models.Document(filename=filename, content=content, content_hash=content_hash, project_id=project_id)
         session.add(document)
         session.flush()
 
-        embeddings = embedding_service.embed_documents([c.content for c in chunks])
         for index, (chunk, embedding) in enumerate(zip(chunks, embeddings)):
             session.add(
                 models.DocumentChunk(
@@ -100,6 +109,8 @@ class VectorService:
                     embedding=embedding,
                 )
             )
+            if (index + 1) % INSERT_BATCH == 0:
+                session.flush()  # a big book as one INSERT is a huge statement that Neon can drop; send it in batches
         return len(chunks)
 
     def index_documents(self) -> int:
