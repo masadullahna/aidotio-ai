@@ -1,9 +1,3 @@
----
-title: AIdotIO AI
-sdk: docker
-app_port: 8000
----
-
 # AIdotIO RAG Assistant (`aidotio-ai`)
 
 Advanced, lean RAG pipeline built with **FastAPI**, **LangChain LCEL**, **Pydantic**, **fastembed (ONNX) embeddings**, **SQLModel + Alembic**, and **Neon Postgres (pgvector)**.
@@ -93,13 +87,6 @@ aidotio-ai/
 ├── evals/dataset.json          evaluation questions
 ├── data/sample_docs/           sample documents
 ├── DATABASE.md                 tables and indexes
-├── Dockerfile, .dockerignore, .env.example
+├── .env.example
 └── pyproject.toml, uv.lock
 ```
-
-## Docker
-```bash
-docker build -t aidotio-ai .
-docker run -p 8000:8000 --env-file .env aidotio-ai
-```
-The embedding model is baked into the image so a cold start does not download it. The container listens on `0.0.0.0:$PORT` (default 8000), so keep it on a private network. Run `alembic upgrade head` as a separate step; it does not run when the container starts. The image has not been built on this machine yet.
