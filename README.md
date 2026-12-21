@@ -34,7 +34,20 @@ flowchart LR
 uv run python -m app.evaluate                   # full run, calls the LLM
 uv run python -m app.evaluate --retrieval-only  # retrieval metrics only, no LLM
 ```
-Add cases to `evals/dataset.json` (`expected_source` and `expected_section` for answerable questions, `expected_refusal: true` for ones the docs cannot answer). The latest results are written to `evals/last_report.json`.
+Add cases to `evals/dataset.json` (`expected_source` and `expected_section` for answerable questions, `expected_refusal: true` for ones the docs cannot answer). The latest results are written to `evals/last_report.json`. A short summary (date, model, scores) is written to [`evals/report.md`](evals/report.md).
+
+Latest full run (12 cases on the sample NestJS documents, `top_k = 3`, free OpenRouter model, 0 errors):
+
+| Metric | Score | Threshold |
+| --- | --- | --- |
+| hit rate | 1.0 | 0.8 |
+| MRR | 1.0 | |
+| source precision | 0.625 | |
+| groundedness | 1.0 | 0.8 |
+| answer keyword rate | 1.0 | |
+| refusal accuracy | 1.0 | 0.8 |
+
+The dataset only covers the two sample NestJS documents; scores on other documents will differ.
 
 ## API docs (Swagger)
 Open `/docs` on a running service. Every route has a summary, request and response schemas and its error codes; the **Authorize** button takes the `X-Internal-Key` value. The raw spec is at `/openapi.json`.
