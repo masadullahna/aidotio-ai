@@ -1,5 +1,6 @@
 """RAG pipeline: retrieval, prompt construction and LLM answering (sync and streaming)."""
 
+import logging
 from typing import List, Dict, Any, AsyncGenerator, Optional, Tuple
 from uuid import UUID
 from langchain_core.prompts import ChatPromptTemplate
@@ -12,8 +13,11 @@ from app.schemas import (
     RagAnswerSchema,
     RetrievedPassage,
     StreamMetaEvent,
+    StreamErrorEvent,
     StreamTokenEvent,
 )
+
+logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are the AIdotIO RAG Assistant.
 Answer user questions strictly using the provided context passages.
@@ -130,10 +134,15 @@ class RAGService:
         yield f"data: {meta_event.model_dump_json()}\n\n"
 
         chain = self.get_stream_chain()
-        async for chunk in chain.astream({"context": context_text, "question": question}):
-            if chunk:
-                token_event = StreamTokenEvent(token=chunk)
-                yield f"data: {token_event.model_dump_json()}\n\n"
+        try:
+            async for chunk in chain.astream({"context": context_text, "question": question}):
+                if chunk:
+                    token_event = StreamTokenEvent(token=chunk)
+                    yield f"data: {token_event.model_dump_json()}\n\n"
+        except Exception as err:  # free OpenRouter models time out or rate-limit; tell the client instead of cutting the stream
+            logger.warning("LLM stream failed: %s", err)
+            error_event = StreamErrorEvent(message="The AI model did not answer. Please try again.")
+            yield f"data: {error_event.model_dump_json()}\n\n"
 
         yield "data: [DONE]\n\n"
 

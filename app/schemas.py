@@ -57,6 +57,13 @@ class StreamTokenEvent(BaseModel):
     token: str
 
 
+class StreamErrorEvent(BaseModel):
+    """SSE event sent when the LLM fails (timeout, rate limit) after the stream has started."""
+
+    type: str = "error"
+    message: str
+
+
 class IndexResponse(BaseModel):
     """Response returned after indexing documents into Postgres."""
 
